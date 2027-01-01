@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.6.0] - 2027-01-01
+
+### ✨ Added — `printHistory(Print&, maxPoints)` (streaming)
+
+Nouvelle méthode publique qui formate les séries d'historique stockées
+**directement dans un `Print`** (mémoire O(1), aucune `String` de sortie) — pour
+MCP `registerToolStream`, `WebServer::sendContent`, fichier, etc. L'accès
+structuré (`historySeries()`/`point()`) reste disponible à côté ; le tampon
+interne de points décimés (~6,7 Ko) est conservé (le fetch est déjà en flux via
+`writeToStream`).
+
+- `void printHistory(Print& out, uint8_t maxPoints = 10) const` : affiche par
+  série le libellé `[key] name (unit) n/total`, le résumé `min/max/dernier` et
+  `maxPoints` points (décimés), avec une étiquette adaptée à la granularité
+  (`%H:%M` en day, `%Y-%m-%d` en month, `%Y-%m` sinon).
+- Version `0.5.0` → `0.6.0` (`src/IzypowerCloud.h`, `library.json`,
+  `library.properties`).
+
 ## [0.5.0] - 2026-11-04
 
 ### ✨ Added — historique (courbes) dans `IzypowerCloud`

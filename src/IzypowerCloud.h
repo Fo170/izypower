@@ -75,7 +75,7 @@
 
 
 // Version de la librairie (source UNIQUE — agrégée par liste_lib.h)
-#define __IZYPOWERCLOUD_H_VERSION__ "0.5.0"
+#define __IZYPOWERCLOUD_H_VERSION__ "0.6.0"
 #include <Arduino.h>
 #ifdef ESP32
   #include <WiFi.h>
@@ -474,6 +474,13 @@ public:
     IzyHistoryRange historyRange() const { return _historyRange; }
     const char* historySearchTime() const { return _historySearchTime; }
     uint32_t historyUpdatedMs() const { return _historyUpdatedMs; }
+    // v0.6.0 : formate les séries d'historique stockées dans un Print
+    // (streaming, mémoire O(1) — pas de String de sortie). maxPoints = nb de
+    // points affichés par série (les autres résumés). Pour MCP
+    // registerToolStream, WebServer::sendContent, fichier… Le tampon interne
+    // (~6,7 Ko de points décimés) reste nécessaire : l'accès structuré
+    // historySeries() est conservé à côté.
+    void printHistory(Print& out, uint8_t maxPoints = 10) const;
     // Diagnostic de la derniere lecture d'historique (mise au point).
     int32_t  historyDebugBytes() const { return _histDbgBytes; }
     int      historyDebugWrite() const { return _histDbgWrite; }
@@ -1227,6 +1234,49 @@ inline int IzypowerCloud::fetchPvHistory(const char* deviceSn,
     if (date[0]) { url += "&searchTime="; url += date; }
 
     return _fetchHistory(url, range, date);
+}
+
+inline void IzypowerCloud::printHistory(Print& out, uint8_t maxPoints) const
+{
+    // v0.6.0 : streaming — chaque ligne est écrite dans `out` (aucune String
+    // de sortie). Les points sont déjà décimés dans le tampon interne (~6,7 Ko) ;
+    // on n'affiche que maxPoints par série (les autres résumés min/max/dernier).
+    if (maxPoints == 0) maxPoints = 10;
+    if (maxPoints > 20) maxPoints = 20;
+
+    for (uint8_t i = 0; i < _seriesCount; i++) {
+        const IzypowerCloudSeries* se = &_series[i];
+        uint16_t n = se->pointCount();
+        float vmin = 0, vmax = 0, vlast = 0;
+        for (uint16_t k = 0; k < n; k++) {
+            float v = se->point(k)->value();
+            if (k == 0 || v < vmin) vmin = v;
+            if (k == 0 || v > vmax) vmax = v;
+            vlast = v;
+        }
+        out.print("\n[" + String(se->key()) + "] " + String(se->name()) + " (" +
+                  String(se->unit()) + ") " + String(n) + "/" + String(se->pointTotal()) +
+                  (se->decimated() ? " décimés" : "") + "\n");
+        out.print("  min " + String(vmin, 2) + " / max " + String(vmax, 2) +
+                  " / dernier " + String(vlast, 2) + " " + String(se->unit()) + "\n");
+
+        uint16_t step = (n > maxPoints) ? (uint16_t)((n + maxPoints - 1) / maxPoints) : 1;
+        out.print("  ");
+        uint16_t shown = 0;
+        for (uint16_t k = 0; k < n && shown < maxPoints; k += step, shown++) {
+            char buf[16];
+            time_t t = (time_t)se->point(k)->epoch();
+            struct tm b;
+            gmtime_r(&t, &b);   // epoch « naïf » local : formaté comme UTC
+            switch (_historyRange) {
+                case IZY_RANGE_DAY:   strftime(buf, sizeof buf, "%H:%M", &b);     break;
+                case IZY_RANGE_MONTH: strftime(buf, sizeof buf, "%Y-%m-%d", &b);  break;
+                default:              strftime(buf, sizeof buf, "%Y-%m", &b);     break;
+            }
+            out.print(String(buf) + "=" + String(se->point(k)->value(), 1) + " ");
+        }
+        out.print("\n");
+    }
 }
 
 const char* IzypowerCloud::BASE_URL =

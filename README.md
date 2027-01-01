@@ -375,6 +375,7 @@ const IzypowerCloudSeries* prod = cloud.findSeries("production");
 | | `historyRange()` | granularité du dernier appel |
 | | `historySearchTime()` | `searchTime` effectivement utilisé |
 | | `historyUpdatedMs()` | `millis()` du dernier chargement |
+| | `printHistory(out, maxPoints)` | **v0.6.0** — formate les séries directement dans un `Print` (streaming O(1)) |
 | `IzypowerCloudSeries` | `key()`, `name()`, `unit()`, `lineType()` | chaînes |
 | | `pointCount()` | points **conservés** |
 | | `pointTotal()` | points **reçus** du cloud |
